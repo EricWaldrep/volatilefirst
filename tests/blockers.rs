@@ -5,8 +5,7 @@ use volatilefirst::core::hash::sha256_file;
 use volatilefirst::core::manifest::verify_manifest;
 use volatilefirst::core::runner::{run_collection, CollectionConfig};
 use volatilefirst::core::verify::verify_case_dir;
-#[cfg(not(windows))]
-use volatilefirst::platform::linux::LinuxPlatform;
+use volatilefirst::platform::default_platform;
 use volatilefirst::platform::mock::MockPlatform;
 
 fn mock_config(output: PathBuf, plugins: PathBuf, exe: PathBuf) -> (MockPlatform, CollectionConfig) {
@@ -22,12 +21,27 @@ fn mock_config(output: PathBuf, plugins: PathBuf, exe: PathBuf) -> (MockPlatform
     (platform, config)
 }
 
-#[cfg(not(windows))]
+fn refused_nested_audit_paths() -> (PathBuf, PathBuf) {
+    #[cfg(windows)]
+    {
+        let drive = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".into());
+        let parent = PathBuf::from(format!(r"{drive}\vf-refused-nested-audit"));
+        let nested = parent.join("inner-case");
+        (parent, nested)
+    }
+    #[cfg(not(windows))]
+    {
+        let parent = PathBuf::from("/var/tmp/vf-refused-nested-audit");
+        let nested = parent.join("inner-case");
+        (parent, nested)
+    }
+}
+
 #[test]
 fn refused_nested_destination_creates_nothing() {
-    let nested = PathBuf::from("/var/tmp/vf-refused-nested-audit/inner-case");
-    let _ = fs::remove_dir_all("/var/tmp/vf-refused-nested-audit");
-    let platform = LinuxPlatform::new();
+    let (parent, nested) = refused_nested_audit_paths();
+    let _ = fs::remove_dir_all(&parent);
+    let platform = default_platform();
     let config = CollectionConfig {
         output_dir: nested.clone(),
         examiner: "Test Examiner".into(),
@@ -36,7 +50,7 @@ fn refused_nested_destination_creates_nothing() {
         allow_system_drive_output: false,
         ..CollectionConfig::default()
     };
-    let err = run_collection(&config, &platform).unwrap_err();
+    let err = run_collection(&config, platform.as_ref()).unwrap_err();
     let text = err.to_string();
     assert!(
         text.contains("operating system drive")
@@ -49,7 +63,7 @@ fn refused_nested_destination_creates_nothing() {
         "refused nested path must not exist after refusal"
     );
     assert!(
-        !PathBuf::from("/var/tmp/vf-refused-nested-audit").exists(),
+        !parent.exists(),
         "refused parent path must not exist after refusal"
     );
 }
