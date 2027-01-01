@@ -5,6 +5,7 @@ use volatilefirst::core::hash::sha256_file;
 use volatilefirst::core::manifest::verify_manifest;
 use volatilefirst::core::runner::{run_collection, CollectionConfig};
 use volatilefirst::core::verify::verify_case_dir;
+#[cfg(not(windows))]
 use volatilefirst::platform::linux::LinuxPlatform;
 use volatilefirst::platform::mock::MockPlatform;
 
@@ -21,6 +22,7 @@ fn mock_config(output: PathBuf, plugins: PathBuf, exe: PathBuf) -> (MockPlatform
     (platform, config)
 }
 
+#[cfg(not(windows))]
 #[test]
 fn refused_nested_destination_creates_nothing() {
     let nested = PathBuf::from("/var/tmp/vf-refused-nested-audit/inner-case");
