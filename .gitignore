@@ -1,0 +1,10 @@
+/target/
+**/*.rs.bk
+Cargo.lock.bak
+.idea/
+.vscode/
+*.pdb
+*.raw
+*.001
+*.002
+/dist/

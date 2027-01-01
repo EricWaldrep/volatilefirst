@@ -1,0 +1,75 @@
+name: Release and SignPath signing
+
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  build-and-sign:
+    name: Build, sign, and publish the Windows release
+    runs-on: windows-2025
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust 1.85 with the MSVC target
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.85"
+          targets: x86_64-pc-windows-msvc
+
+      - name: Build the unsigned Windows release
+        run: cargo build --release --locked --target x86_64-pc-windows-msvc
+
+      - name: Stage the unsigned executable
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path unsigned | Out-Null
+          Copy-Item -Path "target/x86_64-pc-windows-msvc/release/volatilefirst.exe" -Destination "unsigned/volatilefirst.exe"
+
+      - name: Upload the unsigned artifact
+        id: upload-unsigned-artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: volatilefirst-unsigned
+          path: unsigned/volatilefirst.exe
+          if-no-files-found: error
+
+      - name: Submit the SignPath signing request
+        uses: signpath/github-action-submit-signing-request@v2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.upload-unsigned-artifact.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed
+
+      - name: Verify the Authenticode signature
+        shell: pwsh
+        run: |
+          $signed = Get-ChildItem -Path signed -Recurse -Filter volatilefirst.exe | Select-Object -First 1
+          if (-not $signed) { throw "SignPath did not return volatilefirst.exe." }
+          $signature = Get-AuthenticodeSignature -FilePath $signed.FullName
+          if ($signature.Status -ne "Valid") {
+            throw "Authenticode verification failed: $($signature.Status)"
+          }
+          New-Item -ItemType Directory -Force -Path release | Out-Null
+          Copy-Item -Path $signed.FullName -Destination "release/volatilefirst.exe"
+          $hash = (Get-FileHash -Algorithm SHA256 -Path "release/volatilefirst.exe").Hash.ToLowerInvariant()
+          Set-Content -Path "release/volatilefirst.exe.sha256" -Value "$hash  volatilefirst.exe" -NoNewline
+
+      - name: Upload the signed release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: volatilefirst-signed
+          path: |
+            release/volatilefirst.exe
+            release/volatilefirst.exe.sha256
+          if-no-files-found: error

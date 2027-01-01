@@ -1,0 +1,82 @@
+VolatileFirst version 1 (v1) field-test checklist
+The Waldrep Company LLC  |  https://thewaldrepcompany.com
+Tester: Eric    Host: real Windows 10 or Windows 11 Personal Computer (PC)
+Universal Serial Bus (USB) kit: VolatileFirst-v1-USB-Kit
+Status: pending real-Windows field validation
+
+Record before you start
+[ ] Windows edition and build (example: Windows 10 22H2 or Windows 11 24H2/25H2)
+[ ] Whether the session is elevated (Run as administrator)
+[ ] volatilefirst.exe Secure Hash Algorithm 256-bit (SHA-256) matches
+    volatilefirst.exe.sha256
+    Expected: 02d4a7587b08360a4c48ea772162b95c10a591bf9a76edb9da5694e2393012f7
+
+1. Universal Serial Bus (USB) format check
+[ ] USB file system is Extended File Allocation Table (exFAT) or
+    New Technology File System (NTFS). Prefer either over File Allocation
+    Table 32-bit (FAT32).
+[ ] Destination may be a removable USB flash drive, or an external USB
+    hard disk drive (HDD) or solid-state drive (SSD). Windows often reports
+    those external USB disks as fixed. VolatileFirst accepts them when the
+    bus type is USB. Internal non-USB fixed disks remain refused.
+[ ] Kit copied to the USB root: volatilefirst.exe, plugins\, output\,
+    README.md, docs\, FIELD-TEST-CHECKLIST.txt
+[ ] Do not write collection output to the target Operating System (OS) drive.
+
+2. Graphical User Interface (GUI) launch
+[ ] Double-click volatilefirst.exe, or run: volatilefirst.exe --gui
+[ ] Window opens with required case identifier and examiner fields, USB output
+    folder, and plugins folder fields.
+[ ] Clipboard capture is off by default.
+[ ] Confirm the default output folder is a fresh timestamped folder under
+    USB:\output\CASE-YYYYMMDD-HHMMSS. Do not reuse an existing case folder.
+[ ] Start collection and confirm output appears only on the USB drive.
+
+3. Command-Line Interface (CLI) run
+[ ] Open an elevated Command Prompt on the USB drive.
+[ ] Run:
+    volatilefirst.exe --cli --output X:\output\CLI-TEST --plugins X:\plugins --examiner "Eric" --case-id FIELD-001
+    Replace X: with the USB drive letter.
+[ ] Confirm the run refuses a C:\ output path unless
+    --allow-system-drive-output is passed.
+[ ] Confirm a second run against the same non-empty CLI-TEST folder is refused.
+
+4. BitLocker and Hypervisor-Protected Code Integrity (HVCI) status
+[ ] Open output\CLI-TEST\phase0-preflight.json
+[ ] Record hvci_active and security_services_running.
+    SecurityServicesRunning containing 2 means HVCI is active.
+[ ] Open output\CLI-TEST\encryption\encryption.json
+[ ] Record BitLocker ConversionStatus and ProtectionStatus.
+[ ] If encryption is detected, or encryption status is unknown, confirm:
+    DO NOT POWER OFF OR REBOOT THIS MACHINE
+[ ] Do not power off or reboot until encryption findings are reviewed.
+
+5. Optional Random Access Memory (RAM) plug-in check
+[ ] If a signed plug-in is available, copy it into plugins\ using
+    plugins\README-PLUGINS.txt and docs\RAM-CAPTURE-SETUP-GUIDE.md.
+[ ] Never use test-signed WinPmem v4.1.dev1.
+[ ] Re-run collection into a new folder and record whether ram\ contains a memory image.
+[ ] If no plug-in is present, confirm collection still finishes and marks
+    the RAM image incomplete.
+
+6. Dual-pass Secure Hash Algorithm 256-bit (SHA-256) manifest verification
+[ ] Confirm output\CLI-TEST\manifest.json, manifest.sha256, and SHA256SUMS exist.
+[ ] Confirm each artifact lists acquisition_sha256 and verification_sha256.
+[ ] Confirm hashes_match is true and tamper_detected is false.
+[ ] Run: volatilefirst.exe verify X:\output\CLI-TEST
+[ ] Run: Get-FileHash -Algorithm SHA256 X:\output\CLI-TEST\collection.log
+[ ] Open case-summary.txt and collection.log.
+
+7. What to report back
+[ ] Windows build, elevation, USB file system, and drive letter
+[ ] Graphical User Interface (GUI) result and Command-Line Interface (CLI) result
+[ ] HVCI active yes/no, and BitLocker ConversionStatus / ProtectionStatus
+[ ] Whether the power-off warning appeared
+[ ] Random Access Memory (RAM) plug-in used, or none
+[ ] Manifest match result, plus any incomplete artifacts
+[ ] Any error text, crash, or unexpected write to the target drive
+[ ] Screenshots of the Graphical User Interface (GUI) and the power-off warning
+    if encryption was detected
+
+If encryption is detected or encryption status is unknown:
+DO NOT POWER OFF OR REBOOT THIS MACHINE.
