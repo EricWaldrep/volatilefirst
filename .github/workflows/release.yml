@@ -1,0 +1,62 @@
+name: Publish Windows release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to publish (for example v1.0.0)"
+        required: true
+        default: "v1.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  publish-release:
+    name: Build and publish Windows x64 release
+    runs-on: windows-2025
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust 1.85 with the MSVC target
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.85"
+          targets: x86_64-pc-windows-msvc
+
+      - name: Run the test suite
+        run: cargo test --locked
+
+      - name: Build the Windows x64 release binary
+        run: cargo build --release --locked --target x86_64-pc-windows-msvc
+
+      - name: Stage release files and generate SHA-256 checksum
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release | Out-Null
+          Copy-Item -Path "target/x86_64-pc-windows-msvc/release/volatilefirst.exe" -Destination "release/volatilefirst.exe"
+          $hash = (Get-FileHash -Algorithm SHA256 -Path "release/volatilefirst.exe").Hash.ToLowerInvariant()
+          Set-Content -Path "release/volatilefirst.exe.sha256" -Value "$hash  volatilefirst.exe" -NoNewline
+          $tag = "${{ inputs.tag }}"
+          @"
+          VolatileFirst $tag is the initial MIT-licensed open-source release of the standalone Windows x64 live-response collector, which follows Request for Comments (RFC) 3227 order of volatility.
+
+          Secure Hash Algorithm 256-bit (SHA-256) checksum for volatilefirst.exe:
+          $hash
+
+          Note: $tag is currently unsigned while the SignPath Foundation open-source code signing application is pending.
+          "@ | Set-Content -Path "release/notes.md" -Encoding UTF8
+
+      - name: Publish the GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ inputs.tag }}"
+          gh release create $tag `
+            --target main `
+            --title "VolatileFirst $tag" `
+            --notes-file "release/notes.md" `
+            "release/volatilefirst.exe" `
+            "release/volatilefirst.exe.sha256"
